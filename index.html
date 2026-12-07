@@ -294,7 +294,7 @@ function topTable(rs){
   rs.filter(r=>r.o.status==='done'||r.o.status==='ship').forEach(r=>r.o.items.forEach(it=>{const k=norm(it.name||it.sku);const x=m[k]||(m[k]={k,name:it.name||it.sku,qty:0,rev:0,orders:0,skus:{},ch:new Set()});x.qty+=it.qty;x.rev+=it.price;x.orders++;x.skus[it.sku]=(x.skus[it.sku]||0)+it.qty;x.ch.add(r.o.ch)}));
   const T=S.traffic||{};const tk=Object.keys(T);
   const traf=x=>{let v=0,c=0,ca=0,b=0,s=0,hv=0,hc=0,hca=0,hb=0,ctrs=[];
-    ['shopee','tiktok'].forEach(ch=>{if(F.ch!=='all'&&F.ch!==ch)return;let o=T[ch+'|'+x.k];if(!o){const p=x.k.slice(0,40);const kk=tk.find(z=>z.startsWith(ch+'|')&&(z.slice(ch.length+1).startsWith(p)||p.startsWith(z.slice(ch.length+1,ch.length+41))));o=kk&&T[kk]}
+    ['shopee','tiktok'].forEach(ch=>{if(F.ch!=='all'&&F.ch!==ch)return;let o=T[ch+'|'+x.k];if(!o&&S.tsku){const hit=Object.keys(x.skus).map(s=>S.tsku[ch+'|'+s]).find(Boolean);o=hit&&T[hit]}if(!o){const p=x.k.slice(0,40);const kk=tk.find(z=>z.startsWith(ch+'|')&&(z.slice(ch.length+1).startsWith(p)||p.startsWith(z.slice(ch.length+1,ch.length+41))));o=kk&&T[kk]}
       if(!o)return;if(o.views!=null){v+=o.views;hv=1}if(o.clicks!=null){c+=o.clicks;hc=1}if(o.carts!=null){ca+=o.carts;hca=1}if(o.buyers!=null){b+=o.buyers;hb=1}if(o.sold!=null)s+=o.sold;if(o.ctr!=null)ctrs.push(o.ctr)});
     const ctr=hv&&hc&&v?c/v:ctrs.length?ctrs.reduce((a,z)=>a+z,0)/ctrs.length:null;
     const ab=hca&&ca?Math.max(0,1-(hb?b:x.orders)/ca):null;
@@ -505,14 +505,15 @@ const FIELDS={
 const TF={
   pname:['ten san pham','san pham','product name','product','ten sp'],
   pid:['ma san pham','product id','id san pham','item id','ma sp'],
-  views:['luot xem trang san pham','luot truy cap san pham','luot xem san pham','product page views','page views','product impressions','impressions','luot hien thi','luot xem'],
+  views:['luot xem san pham','product impressions','luot xem trang san pham','luot truy cap san pham','product page views','page views','product impressions','impressions','luot hien thi','luot xem'],
   clicks:['luot nhap vao san pham','luot nhap','so luot nhap','luot click','product clicks','clicks'],
   ctr:['ty le nhap','ti le nhap','ty le click','ti le click','click through rate','ctr'],
-  carts:['so nguoi them vao gio hang','nguoi them vao gio hang','them vao gio hang','add to cart users','add to cart','luot them vao gio'],
-  buyers:['nguoi mua don da dat','so nguoi mua','nguoi mua','buyers','customers'],
+  carts:['luot truy cap san pham them vao gio hang','so nguoi them vao gio hang','nguoi them vao gio hang','them vao gio hang','add to cart users','add to cart','luot them vao gio'],
+  buyers:['nguoi mua da dat hang','nguoi mua don da dat','so nguoi mua','nguoi mua','buyers','customers'],
+  vsku:['sku phan loai','seller sku','sku'],
   sold:['san pham don da dat','so san pham ban duoc','items sold','units sold','da ban']
 };
-const TFL={pname:'Tên sản phẩm',pid:'Mã sản phẩm',views:'Lượt xem / hiển thị',clicks:'Lượt click',ctr:'Tỉ lệ click (nếu có)',carts:'Thêm vào giỏ',buyers:'Người mua',sold:'Số sản phẩm bán'};
+const TFL={vsku:'SKU phân loại',pname:'Tên sản phẩm',pid:'Mã sản phẩm',views:'Lượt xem / hiển thị',clicks:'Lượt click',ctr:'Tỉ lệ click (nếu có)',carts:'Thêm vào giỏ',buyers:'Người mua',sold:'Số sản phẩm bán'};
 const FL={id:'Mã đơn',date:'Ngày đặt',status:'Trạng thái',sku:'SKU',name:'Tên sản phẩm',qty:'Số lượng',price:'Thành tiền dòng hàng',unit:'Đơn giá sau giảm (Shopee)',gross:'Tiền hàng trước giảm giá (TikTok)',sdisc:'Giảm giá shop chịu (TikTok)',rtype:'Loại hủy/trả hàng',ttype:'Loại giao dịch',sdate:'Ngày quyết toán',total:'Tổng tiền đơn',fees:'Các cột phí (cộng lại)',aff:'Hoa hồng affiliate',received:'Số tiền thực nhận'};
 let pend=[];
 function matchCols(head,D=FIELDS){
@@ -545,7 +546,7 @@ function sniffTraffic(rows,fname){
 function applyTraffic(p){
   const m=p.map,g=c=>c>=0;S.traffic=S.traffic||{};const seen=new Set();let n=0;
   p.rows.forEach(r=>{const name=String(g(m.pname)?r[m.pname]:'').trim(),pid=String(g(m.pid)?r[m.pid]:'').trim();if(!name&&!pid)return;if(/^(tong|total|tong cong)$/.test(norm(name)))return;
-    const k=p.ch+'|'+norm(name||pid);if(seen.has(k))return;seen.add(k);
+    const k=p.ch+'|'+norm(name||pid);const vs=String(g(m.vsku)?r[m.vsku]:'').trim();if(vs&&vs!=='-'){S.tsku=S.tsku||{};S.tsku[p.ch+'|'+vs]=k}if(seen.has(k))return;seen.add(k);
     let ctr=g(m.ctr)?num(r[m.ctr]):null;if(ctr!=null&&ctr>1)ctr=ctr/100;
     S.traffic[k]={name:name||pid,pid,views:g(m.views)?num(r[m.views]):null,clicks:g(m.clicks)?num(r[m.clicks]):null,ctr,carts:g(m.carts)?num(r[m.carts]):null,buyers:g(m.buyers)?num(r[m.buyers]):null,sold:g(m.sold)?num(r[m.sold]):null,file:p.fname,at:today};n++});
   return n;
