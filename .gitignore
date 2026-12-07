@@ -1,0 +1,7 @@
+# Dữ liệu bán hàng thật: không bao giờ đưa lên GitHub
+data/
+*.xlsx
+*.xls
+*.csv
+*.zip
+*.json
